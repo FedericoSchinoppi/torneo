@@ -32,7 +32,7 @@ main{max-width:680px;margin:0 auto;padding:calc(18px + env(safe-area-inset-top))
 .banner{display:flex;gap:10px;align-items:flex-start;border:1px dashed var(--ink);border-radius:18px;padding:12px 14px;font-size:14px;margin:0 0 14px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
-nav.bot{position:fixed;inset:auto 0 0;background:var(--bg);border-top:1px solid var(--ink);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:6px 8px calc(6px + env(safe-area-inset-bottom));z-index:5}
+nav.bot{transition:transform .32s cubic-bezier(.2,.8,.2,1);will-change:transform;position:fixed;inset:auto 0 0;background:var(--bg);border-top:1px solid var(--ink);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:6px 8px calc(6px + env(safe-area-inset-bottom));z-index:5}
 nav.bot a{text-decoration:none;min-height:58px;display:grid;place-items:center;align-content:center;gap:3px;font-size:12px;color:var(--mut);border-radius:999px}
 nav.bot .ms{width:52px;height:30px;display:grid;place-items:center;border-radius:999px}
 nav.bot [aria-current=page]{color:var(--ink)}nav.bot [aria-current=page] .ms{background:var(--ink);color:var(--bg);font-variation-settings:"FILL" 1,"wght" 400,"opsz" 24}
@@ -191,7 +191,11 @@ dialog#tiedlg h2{font-size:40px;color:var(--pinkt);margin-bottom:8px}dialog#tied
 .pr small{display:block;font-size:12px;opacity:.6}
 a.trash{text-decoration:none;color:var(--mut)}
 .list .cnt.live{font-size:13px;margin:0;padding:3px 10px;font-family:inherit}
-.toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:999px;font-size:14px;z-index:20;max-width:90vw;text-align:center}
+html{scroll-padding-bottom:calc(96px + env(safe-area-inset-bottom));-webkit-tap-highlight-color:transparent}
+body.navoff nav.bot{transform:translateY(calc(100% + 1px))}
+.toast{transition:bottom .32s cubic-bezier(.2,.8,.2,1);position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:999px;font-size:14px;z-index:20;max-width:90vw;text-align:center}
+body.navoff .toast{bottom:calc(16px + env(safe-area-inset-bottom))}
+@media (prefers-reduced-motion:reduce){nav.bot,.toast{transition:none}}
 </style>
 </head>
 <body>
@@ -552,7 +556,9 @@ function onRoute(){
   }else{unsub&&unsub();unsub=null;T=null;TC=null}
   if(route.v==='home')refreshRecent();
   if((route.v==='hist'||route.v==='players'||route.v==='player'))loadHist();
-  render();window.scrollTo(0,0);
+  render();showNav();
+  const y=navFwd?0:(scrollMem[location.hash]||0);navFwd=false;
+  requestAnimationFrame(()=>{scrollTo(0,y);lastY=y});
 }
 function onDoc(doc){
   loading=false;notFound=!doc;
@@ -582,8 +588,7 @@ async function loadHist(force){
 /* ---------- viste: home ---------- */
 function vHome(){
   const rec=recent.sorted();
-  return `<header class="hd"><div><h1>Tornei</h1><small>Crea un torneo, condividi il link, segui la classifica in diretta.</small></div><span class="av">${I('emoji_events',1)}</span></header>
-  ${demoBanner()}
+  return `<header class="hd"><h1>Tornei</h1></header>
   <section class="sec">
     <div class="stack">
       <a class="sc pk" href="#/nuovo"><span>Crea un torneo</span><small>(sfida, gironi, eliminazione…)</small></a>
@@ -595,10 +600,6 @@ function vHome(){
     <form id="joinf" class="form" autocomplete="off"><label>Hai un codice? Entra nel torneo<span class="codein"><input name="code" data-k="joincode" maxlength="6" placeholder="ES. K7QX2M" aria-label="Codice torneo"><button class="pill solid">Entra</button></span></label></form>
   </section>
   ${rec.length?`<section class="sec"><div class="sech"><h2>Su questo dispositivo</h2></div><ul class="list">${rec.map(r=>`<li><a href="#/t/${esc(r.code)}"><span class="ini">${esc(initials(r.name))}</span><span class="who"><b>${esc(r.name)}</b><small>${[r.game?esc(r.game):'',r.status==='lobby'?'Sala d\'attesa':r.status==='live'?'In corso':'Concluso',r.created?fmtDate(r.created):'',r.mine?'organizzi tu':''].filter(Boolean).join(' · ')}</small></span>${r.status==='live'?'<span class="cnt live">Live</span>':''}${I('chevron_right')}</a></li>`).join('')}</ul></section>`:''}`;
-}
-function demoBanner(){
-  if(!store.demo)return '';
-  return `<div class="banner">${I('science')}<span><b>Modalità prova.</b> I tornei restano in questo browser. Apri un'altra scheda con lo stesso link per vederlo come partecipante. ${storeErr?'Connessione al database non riuscita: '+esc(storeErr):''}</span></div>`;
 }
 
 /* ---------- viste: nuovo torneo ---------- */
@@ -656,7 +657,7 @@ function tHeader(){
 function vT(){
   if(loading)return `<p class="note">Carico il torneo…</p>`;
   if(notFound||!T)return `<div class="empty"><h2>Torneo non trovato</h2><p>Controlla il codice o il link (${esc(TC)}).</p><a class="pill solid" href="#/">Torna alla home</a></div>`;
-  if(T.status==='lobby')return tHeader()+demoBanner()+vLobby();
+  if(T.status==='lobby')return tHeader()+vLobby();
   const tabs=[['panoramica','Panoramica']];
   if(T.mode==='race')tabs.push(['round','Andamento']);
   else if(T.mode!=='ko')tabs.push(['partite','Partite']);
@@ -1147,6 +1148,27 @@ document.addEventListener('submit',e=>{
     }).then(()=>{toast(isOwner()?'Aggiunto':'Sei iscritto!');f.reset();f.querySelector('input')?.focus()}).catch(er=>{err.textContent=er.message});
   }
 });
+/* ---------- scroll e barra in basso ---------- */
+// Ricorda la posizione di ogni pagina: tornando indietro riprendi da dove eri, aprendo un link parti dall'alto.
+var scrollMem={},navFwd=false,lastY=0,acc=0,ticking=false;
+if('scrollRestoration' in history)history.scrollRestoration='manual';
+document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(a)navFwd=true},true);
+addEventListener('hashchange',e=>{try{scrollMem[new URL(e.oldURL).hash]=lastY}catch(_){}},true);
+function showNav(){document.body.classList.remove('navoff');acc=0}
+function onScroll(){
+  ticking=false;
+  const y=Math.max(0,scrollY),d=y-lastY,max=document.documentElement.scrollHeight-innerHeight;lastY=y;
+  const typing=document.activeElement&&document.activeElement.matches('input,select,textarea');
+  if(typing)return;
+  if(y<40||y>=max-8){showNav();return}           // in cima o in fondo: barra sempre visibile
+  if((acc>0)!==(d>0))acc=0;acc+=d;                // somma i movimenti nella stessa direzione
+  if(acc>24)document.body.classList.add('navoff');
+  else if(acc<-16)showNav();
+}
+addEventListener('scroll',()=>{if(!ticking){ticking=true;requestAnimationFrame(onScroll)}},{passive:true});
+// Con la tastiera aperta la barra sparisce, così non copre i campi.
+document.addEventListener('focusin',e=>{if(e.target.matches('input:not([type=checkbox]):not([type=radio]),select,textarea'))document.body.classList.add('navoff')});
+document.addEventListener('focusout',()=>setTimeout(()=>{if(!document.activeElement||!document.activeElement.matches('input,select,textarea'))showNav()},60));
 addEventListener('hashchange',onRoute);
 onRoute();
 })();
